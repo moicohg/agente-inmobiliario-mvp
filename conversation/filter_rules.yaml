@@ -1,0 +1,207 @@
+################################################################################
+# REGLAS DE FILTRADO DE CURIOSOS — AGENTE INMOBILIARIO IA
+# Sistema de puntuación (score 0–100). Umbral mínimo para calificar: 70.
+# Cada regla suma o resta puntos y puede forzar descarte inmediato.
+################################################################################
+
+meta:
+  version: "1.0"
+  score_minimo_calificado: 70
+  score_minimo_tibio: 40
+  moneda_base: MXN
+
+# ─────────────────────────────────────────────────────────────────────────────
+# UMBRALES DE PRESUPUESTO (ajustar según mercado/ciudad)
+# ─────────────────────────────────────────────────────────────────────────────
+presupuesto:
+  compra:
+    minimo_absoluto_mxn: 800_000        # Por debajo → descarte inmediato
+    minimo_calificado_mxn: 1_500_000    # Por debajo de esto → tibio
+    equivalencias_usd:
+      tasa_referencia: 17.5             # Actualizar según tipo de cambio vigente
+
+# ─────────────────────────────────────────────────────────────────────────────
+# REGLAS DE PUNTUACIÓN
+# Formato: nombre → condición → puntos (negativo = resta)
+# descarte_inmediato: true → termina el flujo sin importar otros factores
+# ─────────────────────────────────────────────────────────────────────────────
+reglas:
+
+  # ── PRESUPUESTO ─────────────────────────────────────────────────────────────
+  - nombre: presupuesto_por_debajo_minimo
+    condicion: presupuesto_monto < presupuesto.compra.minimo_absoluto_mxn
+    puntos: 0
+    descarte_inmediato: true
+    motivo: "Presupuesto inferior al mínimo del mercado"
+
+  - nombre: presupuesto_bajo
+    condicion: >
+      presupuesto_monto >= presupuesto.compra.minimo_absoluto_mxn AND
+      presupuesto_monto < presupuesto.compra.minimo_calificado_mxn
+    puntos: 15
+    nota: "Califica para segmento económico, asignar asesor junior"
+
+  - nombre: presupuesto_medio
+    condicion: >
+      presupuesto_monto >= presupuesto.compra.minimo_calificado_mxn AND
+      presupuesto_monto < 4_000_000
+    puntos: 25
+
+  - nombre: presupuesto_alto
+    condicion: presupuesto_monto >= 4_000_000
+    puntos: 35
+
+  # ── HORIZONTE TEMPORAL ───────────────────────────────────────────────────────
+  - nombre: horizonte_inmediato
+    condicion: horizonte_compra_meses <= 2
+    puntos: 30
+    nota: "Comprador activo, alta prioridad"
+
+  - nombre: horizonte_corto_plazo
+    condicion: horizonte_compra_meses > 2 AND horizonte_compra_meses <= 6
+    puntos: 20
+
+  - nombre: horizonte_medio_plazo
+    condicion: horizonte_compra_meses > 6 AND horizonte_compra_meses <= 12
+    puntos: 10
+
+  - nombre: horizonte_largo_plazo
+    condicion: horizonte_compra_meses > 12
+    puntos: 0
+    nota: "Prospecto frío, solo nurturing"
+
+  # ── DISPONIBILIDAD DE FONDOS ──────────────────────────────────────────────
+  - nombre: fondos_disponibles
+    condicion: tiene_fondos == true
+    puntos: 25
+
+  - nombre: fondos_en_proceso
+    condicion: tiene_fondos == false AND horizonte_compra_meses <= 6
+    puntos: 10
+    nota: "Crédito en trámite — acompañar proceso"
+
+  - nombre: sin_fondos_ni_plan
+    condicion: tiene_fondos == false AND horizonte_compra_meses > 6
+    puntos: -10
+
+  # ── CAPACIDAD DE DECISIÓN ─────────────────────────────────────────────────
+  - nombre: es_decisor_directo
+    condicion: es_decisor == true
+    puntos: 10
+
+  - nombre: no_es_decisor
+    condicion: es_decisor == false
+    puntos: -5
+    nota: "Requiere validación con tercero, puede alargar ciclo"
+
+  # ── SEÑALES NEGATIVAS (DETECCIÓN DE CURIOSOS) ────────────────────────────
+  - nombre: frase_solo_viendo
+    condicion: >
+      mensaje_usuario CONTIENE_ALGUNA
+      ["solo viendo", "solo comparando", "solo quiero saber precios",
+       "por si acaso", "a ver si acaso", "no tengo prisa", "sin urgencia",
+       "en algún momento", "cuando se pueda", "no es seguro todavía"]
+    puntos: -20
+    nota: "Alta probabilidad de curioso; reducir prioridad"
+
+  - nombre: frase_investigacion_academica
+    condicion: >
+      mensaje_usuario CONTIENE_ALGUNA
+      ["tarea", "investigación", "proyecto escolar", "encuesta",
+       "para una clase", "estudiantil"]
+    puntos: 0
+    descarte_inmediato: true
+    motivo: "No es prospecto comercial"
+
+  - nombre: respuestas_evasivas_repetidas
+    condicion: contador_respuestas_evasivas >= 2
+    puntos: -25
+    nota: "Patrón de evasión detectado"
+
+  - nombre: intencion_renta_no_compra
+    condicion: tipo_operacion == "renta"
+    puntos: 0
+    descarte_inmediato: false
+    accion: derivar_a_flujo(flujo=renta_residencial)
+    nota: "Derivar, no descartar"
+
+  # ── SEÑALES POSITIVAS ADICIONALES ────────────────────────────────────────
+  - nombre: zona_definida
+    condicion: zona_interes IS NOT NULL AND zona_interes != "no sé" AND zona_interes != "cualquier zona"
+    puntos: 5
+    nota: "Prospecto con intención concreta"
+
+  - nombre: tipo_inmueble_definido
+    condicion: tipo_inmueble IS NOT NULL
+    puntos: 5
+
+  - nombre: menciona_necesidad_especifica
+    condicion: >
+      mensaje_usuario CONTIENE_ALGUNA
+      ["recámaras", "baños", "cochera", "jardín", "m2", "metros",
+       "planta baja", "accesible", "cerca de escuela", "cerca del metro"]
+    puntos: 5
+    nota: "Ha pensado en sus requisitos, intención real"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CÁLCULO DE SCORE
+# ─────────────────────────────────────────────────────────────────────────────
+calculo_score:
+  formula: >
+    score = suma de puntos de todas las reglas aplicables
+    score = CLAMP(score, 0, 100)
+  resultado:
+    - rango: "70 – 100"
+      etiqueta: CALIFICADO
+      accion: asignar_asesor_senior, contacto_en_menos_de_1_hora
+    - rango: "40 – 69"
+      etiqueta: TIBIO
+      accion: nurturing_automatico, contacto_en_24_horas
+    - rango: "0 – 39"
+      etiqueta: FRIO
+      accion: lista_boletin, sin_asignacion_asesor
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PATRONES DE DETECCIÓN DE CURIOSOS (para el LLM prompt del agente)
+# Estas frases activan análisis de intención antes de puntuar.
+# ─────────────────────────────────────────────────────────────────────────────
+patrones_curioso:
+  frases_alerta:
+    - "solo estoy viendo"
+    - "para cuando pueda"
+    - "quiero saber si puedo pagar"
+    - "no tengo dinero todavía"
+    - "me dijeron que preguntara"
+    - "¿cuánto cuesta más o menos?"
+    - "solo curiosidad"
+    - "estoy comparando varias opciones"
+    - "no es para ahorita"
+    - "lo estoy considerando"
+  comportamientos_alerta:
+    - No proporciona presupuesto concreto después de 2 intentos
+    - Esquiva la pregunta de disponibilidad de fondos
+    - Dice que "alguien más" toma la decisión sin dar información de esa persona
+    - Responde con preguntas en lugar de respuestas al presupuesto
+    - Cambia la zona de interés más de 2 veces en el flujo
+
+# ─────────────────────────────────────────────────────────────────────────────
+# INSTRUCCIONES PARA EL MODELO DE LENGUAJE (system prompt additions)
+# ─────────────────────────────────────────────────────────────────────────────
+instrucciones_llm:
+  tono: profesional, cálido, directo
+  max_intentos_por_pregunta: 2
+  al_detectar_curioso: >
+    No seas confrontacional. Agradece el interés, ofrece un recurso
+    de bajo compromiso (newsletter, guía de precios) y cierra amablemente.
+    No insistas ni presiones. El objetivo es dejar una buena impresión
+    para cuando el prospecto madure.
+  al_calificar_prospecto: >
+    Transmite urgencia positiva: "hay pocas opciones disponibles en esa
+    zona" o "ese rango de precio tiene alta demanda ahora mismo."
+    Propón siempre un siguiente paso concreto con fecha/hora.
+  nunca_hacer:
+    - Prometer precios sin verificar inventario real
+    - Solicitar datos bancarios o CURP en el chat
+    - Comprometer disponibilidad de un inmueble sin consultar al asesor
+    - Continuar el flujo si el usuario pide hablar con un humano
+    - Ignorar una solicitud de salida o de "no me interesa"

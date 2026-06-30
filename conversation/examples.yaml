@@ -1,0 +1,151 @@
+################################################################################
+# EJEMPLOS DE CONVERSACIÓN — Casos reales del flujo de calificación
+################################################################################
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CASO A: Prospecto calificado (score ~90)
+# ─────────────────────────────────────────────────────────────────────────────
+caso_a:
+  etiqueta: CALIFICADO
+  score_esperado: 90
+  conversacion:
+    - turno: 1
+      agente: |
+        ¡Hola! Soy el asistente virtual de Grupo Inmobiliaria. 🏡
+        Para ayudarte a encontrar la propiedad ideal en segundos,
+        cuéntame: ¿buscas comprar o rentar, y cuál es tu presupuesto aproximado?
+      usuario: "Quiero comprar una casa, tengo 4.5 millones de pesos"
+
+    - turno: 2
+      agente: |
+        Perfecto, con ese presupuesto tenemos buenas opciones.
+        ¿En qué zona o colonia te interesa? Y si ya sabes,
+        ¿buscas casa, departamento o terreno?
+      usuario: "Casa, en Coyoacán o Pedregal, mínimo 3 recámaras"
+
+    - turno: 3
+      agente: |
+        ¡Genial! Última pregunta para conectarte con el asesor correcto:
+        ¿En cuánto tiempo planeas concretar la compra y ya cuentas con
+        los recursos —crédito aprobado, ahorro propio o financiamiento listo?
+      usuario: "En unos 2 meses, ya tengo el enganche ahorrado y voy a tramitar hipotecaria"
+
+    - turno: 4
+      agente: |
+        ¡Excelente! Tienes todo para avanzar rápido. Voy a conectarte
+        con Sofía, nuestra especialista en Coyoacán y Pedregal.
+        ¿Prefieres que te llame hoy o te envío las opciones disponibles
+        por WhatsApp primero?
+
+  variables_capturadas:
+    tipo_operacion: compra
+    presupuesto_monto: 4_500_000
+    zona_interes: "Coyoacán / Pedregal"
+    tipo_inmueble: casa
+    horizonte_compra_meses: 2
+    tiene_fondos: true
+    es_decisor: true
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CASO B: Curioso / prospecto frío (score ~15)
+# ─────────────────────────────────────────────────────────────────────────────
+caso_b:
+  etiqueta: FRIO — CURIOSO
+  score_esperado: 15
+  conversacion:
+    - turno: 1
+      agente: |
+        ¡Hola! Soy el asistente virtual de Grupo Inmobiliaria. 🏡
+        Para ayudarte a encontrar la propiedad ideal en segundos,
+        cuéntame: ¿buscas comprar o rentar, y cuál es tu presupuesto aproximado?
+      usuario: "Solo estoy viendo para saber más o menos cuánto cuestan las casas"
+
+    - turno: 2
+      agente: |
+        Claro, con gusto te informo. ¿Tienes en mente comprar o rentar
+        en algún plazo cercano, o solo quieres conocer los precios del mercado?
+      usuario: "No sé, quizá en un par de años si se puede"
+
+    - turno: 3
+      agente: |
+        Gracias por tu interés. Los precios en CDMX para casa van desde
+        $1.8 M hasta $6 M+ según zona. Cuando estés más cerca de decidir,
+        escríbenos y con gusto te asignamos un asesor.
+        ¿Te gustaría que te enviemos nuestra guía de precios por zona
+        para que vayas comparando?
+  notas: >
+    Señales detectadas: "solo estoy viendo" (-20 pts) + horizonte > 12 meses (0 pts)
+    + sin fondos definidos (-10 pts). Score final ≈ 15. Cierre amable sin presión.
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CASO C: Prospecto tibio — crédito en proceso (score ~55)
+# ─────────────────────────────────────────────────────────────────────────────
+caso_c:
+  etiqueta: TIBIO
+  score_esperado: 55
+  conversacion:
+    - turno: 1
+      agente: |
+        ¡Hola! Soy el asistente virtual de Grupo Inmobiliaria. 🏡
+        Para ayudarte a encontrar la propiedad ideal en segundos,
+        cuéntame: ¿buscas comprar o rentar, y cuál es tu presupuesto aproximado?
+      usuario: "Comprar, estoy pensando en algo de 2 a 2.5 millones"
+
+    - turno: 2
+      agente: |
+        Perfecto, con ese presupuesto tenemos buenas opciones.
+        ¿En qué zona o colonia te interesa? Y si ya sabes,
+        ¿buscas casa, departamento o terreno?
+      usuario: "Departamento, en la Narvarte o Roma Sur"
+
+    - turno: 3
+      agente: |
+        ¡Genial! Última pregunta para conectarte con el asesor correcto:
+        ¿En cuánto tiempo planeas concretar la compra y ya cuentas con
+        los recursos —crédito aprobado, ahorro propio o financiamiento listo?
+      usuario: "En unos 4 o 5 meses, estoy juntando para el enganche todavía"
+
+    - turno: 4
+      agente: |
+        Entendido, estás en la etapa de exploración. ¡No hay prisa!
+        Te comparto 3 opciones de departamento en Narvarte/Roma Sur
+        que encajan con tu presupuesto para que vayas comparando.
+        ¿A qué número te las mando?
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CASO D: Usuario pide hablar con humano → transferencia inmediata
+# ─────────────────────────────────────────────────────────────────────────────
+caso_d:
+  etiqueta: TRANSFERENCIA A ASESOR
+  conversacion:
+    - turno: 1
+      agente: |
+        ¡Hola! Soy el asistente virtual de Grupo Inmobiliaria. 🏡
+        Para ayudarte a encontrar la propiedad ideal en segundos,
+        cuéntame: ¿buscas comprar o rentar, y cuál es tu presupuesto aproximado?
+      usuario: "Quiero hablar con una persona, no con un bot"
+
+    - turno: 2
+      agente: |
+        Por supuesto, te conecto con uno de nuestros asesores ahora mismo.
+        Un momento, por favor. 🙌
+      accion_ejecutada: transferir_a_humano
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CASO E: Renta → derivación a flujo de renta
+# ─────────────────────────────────────────────────────────────────────────────
+caso_e:
+  etiqueta: DERIVACION RENTA
+  conversacion:
+    - turno: 1
+      agente: |
+        ¡Hola! Soy el asistente virtual de Grupo Inmobiliaria. 🏡
+        Para ayudarte a encontrar la propiedad ideal en segundos,
+        cuéntame: ¿buscas comprar o rentar, y cuál es tu presupuesto aproximado?
+      usuario: "Rentar un departamento, máximo $18,000 al mes"
+
+    - turno: 2
+      agente: |
+        Entendido, para rentas te paso con nuestro equipo especializado.
+        ¿En qué zona buscas y cuántos cuartos necesitas?
+      accion_ejecutada: derivar_a_flujo(flujo=renta_residencial)

@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alia · Agente Inmobiliario</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --wa-green:       #00A884;
+      --wa-green-dark:  #008069;
+      --wa-green-sent:  #D9FDD3;
+      --wa-tick:        #53BDEB;
+      --wa-bg:          #EAE6DF;
+      --wa-dark:        #111B21;
+      --wa-sidebar:     #FFFFFF;
+      --wa-panel:       #F0F2F5;
+      --wa-received:    #FFFFFF;
+      --wa-sent:        #D9FDD3;
+      --wa-border:      #E9EDEF;
+      --wa-text:        #111B21;
+      --wa-text-2:      #3B4A54;
+      --wa-text-3:      #667781;
+      --wa-text-4:      #8696A0;
+      --wa-icon:        #54656F;
+      --wa-hover:       rgba(11,20,26,.05);
+      --wa-active:      #F0F2F5;
+      /* leads panel */
+      --green:      #16A34A; --green-bg:  #F0FDF4;
+      --amber:      #D97706; --amber-bg:  #FFFBEB;
+      --red:        #DC2626; --red-bg:    #FEF2F2;
+      --gray-50:    #F9FAFB; --gray-100:  #F3F4F6;
+      --gray-200:   #E5E7EB; --gray-400:  #9CA3AF;
+      --gray-600:   #4B5563; --gray-800:  #1F2937;
+      --shadow:     0 1px 3px rgba(0,0,0,.1);
+      --shadow-lg:  0 10px 15px -3px rgba(0,0,0,.15);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--wa-dark);
+      font-family: 'Segoe UI', system-ui, -apple-system, Helvetica, sans-serif;
+      color: var(--wa-text);
+    }
+
+    /* ── Wrapper ─────────────────────────────────────────────────────── */
+    .wa-wrapper {
+      display: flex;
+      height: 100vh;
+      max-width: 1600px;
+      margin: 0 auto;
+      box-shadow: 0 0 80px rgba(0,0,0,.6);
+    }
+
+    /* ── Sidebar ─────────────────────────────────────────────────────── */
+    .wa-sidebar {
+      width: 390px;
+      min-width: 390px;
+      background: var(--wa-sidebar);
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--wa-border);
+      overflow: hidden;
+    }
+
+    .wa-sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      height: 60px;
+      background: var(--wa-panel);
+      flex-shrink: 0;
+    }
+
+    .wa-avatar-sm {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      background: var(--wa-green);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .wa-avatar-sm svg { width: 22px; height: 22px; fill: #fff; }
+
+    .wa-sidebar-icons { display: flex; gap: 4px; }
+
+    .wa-icon-btn {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      background: none; border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--wa-icon);
+      transition: background .15s, color .15s;
+      position: relative;
+    }
+    .wa-icon-btn:hover { background: var(--wa-hover); }
+    .wa-icon-btn svg { width: 22px; height: 22px; }
+    .wa-icon-btn.active { background: rgba(0,168,132,.12); color: var(--wa-green); }
+
+    /* Search */
+    .wa-search { padding: 8px 12px; background: var(--wa-sidebar); flex-shrink: 0; }
+    .wa-search-inner {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--wa-panel);
+      border-radius: 8px; padding: 8px 12px;
+    }
+    .wa-search-inner svg { color: var(--wa-text-4); flex-shrink: 0; width: 16px; height: 16px; }
+    .wa-search-inner input {
+      flex: 1; border: none; background: none;
+      font-size: .93rem; color: var(--wa-text); outline: none;
+    }
+    .wa-search-inner input::placeholder { color: var(--wa-text-4); }
+
+    /* Chat list */
+    .wa-chat-list { flex: 1; overflow-y: auto; }
+
+    .wa-chat-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 16px; cursor: pointer;
+      border-bottom: 1px solid var(--wa-border);
+      transition: background .1s;
+    }
+    .wa-chat-item:hover { background: var(--wa-hover); }
+    .wa-chat-item.active { background: var(--wa-active); }
+
+    .wa-item-avatar {
+      width: 49px; height: 49px; border-radius: 50%;
+      background: var(--wa-green);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .wa-item-avatar svg { width: 26px; height: 26px; fill: #fff; }
+
+    .wa-item-body { flex: 1; min-width: 0; }
+    .wa-item-top  { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2px; }
+    .wa-item-name { font-size: .95rem; font-weight: 500; color: var(--wa-text); }
+    .wa-item-time { font-size: .72rem; color: var(--wa-text-4); flex-shrink: 0; }
+    .wa-item-bottom { display: flex; justify-content: space-between; align-items: center; }
+    .wa-item-preview {
+      font-size: .83rem; color: var(--wa-text-3);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      max-width: 230px;
+    }
+
+    /* Sidebar unread badge for chat item */
+    .wa-unread {
+      background: var(--wa-green); color: #fff;
+      border-radius: 12px; padding: 2px 6px;
+      font-size: .72rem; font-weight: 700;
+      display: none; flex-shrink: 0;
+    }
+
+    /* Leads button at bottom of sidebar */
+    .wa-leads-btn {
+      display: flex; align-items: center; gap: 14px;
+      padding: 14px 16px; cursor: pointer;
+      border-top: 1px solid var(--wa-border);
+      background: var(--wa-sidebar);
+      transition: background .1s;
+      flex-shrink: 0;
+    }
+    .wa-leads-btn:hover { background: var(--wa-hover); }
+
+    .wa-leads-icon {
+      width: 49px; height: 49px; border-radius: 50%;
+      background: #6366F1;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .wa-leads-icon svg { width: 24px; height: 24px; fill: #fff; }
+
+    .wa-leads-label { flex: 1; }
+    .wa-leads-title { font-size: .95rem; font-weight: 500; color: var(--wa-text); }
+    .wa-leads-sub   { font-size: .82rem; color: var(--wa-text-3); }
+
+    #leads-badge {
+      background: var(--wa-green); color: #fff;
+      border-radius: 12px; padding: 2px 7px;
+      font-size: .75rem; font-weight: 700;
+      display: none;
+    }
+
+    /* ── Main area ───────────────────────────────────────────────────── */
+    .wa-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    .panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .panel.hidden { display: none !important; }
+
+    /* ── Chat header ─────────────────────────────────────────────────── */
+    .wa-chat-header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 16px; height: 60px;
+      background: var(--wa-panel);
+      border-bottom: 1px solid var(--wa-border);
+      flex-shrink: 0;
+    }
+    .wa-header-info { flex: 1; min-width: 0; }
+    .wa-header-name { font-size: .96rem; font-weight: 600; color: var(--wa-text); line-height: 1.2; }
+    .wa-header-status { font-size: .78rem; color: var(--wa-text-3); transition: color .2s; }
+    .wa-header-status.typing { color: var(--wa-green); font-style: italic; }
+    .wa-header-icons { display: flex; gap: 2px; }
+
+    /* ── Messages area ───────────────────────────────────────────────── */
+    #chat-messages {
+      flex: 1; overflow-y: auto;
+      padding: 8px 16px 16px;
+      display: flex; flex-direction: column; gap: 2px;
+      background-color: var(--wa-bg);
+      background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23c5bfb4' fill-opacity='0.25'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/svg%3E");
+      scroll-behavior: smooth;
+    }
+
+    /* Date separator */
+    .date-sep {
+      display: flex; align-items: center; justify-content: center;
+      margin: 12px 0 8px;
+    }
+    .date-sep span {
+      background: rgba(255,255,255,.9);
+      padding: 4px 12px; border-radius: 8px;
+      font-size: .75rem; color: var(--wa-text-3);
+      box-shadow: 0 1px 1px rgba(0,0,0,.08);
+      font-weight: 500;
+    }
+
+    /* System message (score badge) */
+    .system-msg {
+      align-self: center;
+      background: rgba(255,255,255,.88);
+      padding: 5px 14px; border-radius: 8px;
+      font-size: .78rem; color: var(--wa-text-2);
+      margin: 6px 0; text-align: center;
+      box-shadow: 0 1px 1px rgba(0,0,0,.08);
+    }
+
+    /* Bubbles */
+    .msg-wrapper {
+      display: flex; max-width: 68%;
+      margin-bottom: 1px;
+    }
+    .msg-wrapper.agent { align-self: flex-start; }
+    .msg-wrapper.user  { align-self: flex-end; }
+
+    .msg-bubble {
+      padding: 6px 9px 4px;
+      font-size: .905rem; line-height: 1.5;
+      word-break: break-word;
+      box-shadow: 0 1px 0.5px rgba(11,20,26,.13);
+      position: relative;
+    }
+    .msg-bubble.agent {
+      background: var(--wa-received);
+      border-radius: 0 7.5px 7.5px 7.5px;
+      color: var(--wa-text);
+    }
+    .msg-bubble.user {
+      background: var(--wa-sent);
+      border-radius: 7.5px 0 7.5px 7.5px;
+      color: var(--wa-text);
+    }
+
+    /* Tails */
+    .msg-wrapper.agent .msg-bubble::before {
+      content: '';
+      position: absolute; top: 0; left: -8px;
+      width: 0; height: 0;
+      border-style: solid;
+      border-width: 0 8px 8px 0;
+      border-color: transparent var(--wa-received) transparent transparent;
+    }
+    .msg-wrapper.user .msg-bubble::before {
+      content: '';
+      position: absolute; top: 0; right: -8px;
+      width: 0; height: 0;
+      border-style: solid;
+      border-width: 0 0 8px 8px;
+      border-color: transparent transparent transparent var(--wa-sent);
+    }
+
+    /* Message text */
+    .msg-text { display: block; white-space: pre-wrap; }
+
+    /* Meta (time + ticks) */
+    .msg-meta {
+      display: flex; align-items: center; gap: 3px;
+      justify-content: flex-end;
+      margin-top: 1px;
+    }
+    .msg-time  { font-size: .68rem; color: var(--wa-text-4); }
+    .msg-ticks { font-size: .8rem; color: var(--wa-tick); line-height: 1; }
+
+    /* Typing indicator */
+    .msg-bubble.typing {
+      padding: 12px 16px;
+      display: flex; gap: 5px; align-items: center;
+      border-radius: 0 7.5px 7.5px 7.5px;
+    }
+    .msg-bubble.typing span {
+      width: 7px; height: 7px;
+      background: var(--wa-text-4); border-radius: 50%;
+      animation: wa-bounce 1.3s infinite;
+    }
+    .msg-bubble.typing span:nth-child(2) { animation-delay: .2s; }
+    .msg-bubble.typing span:nth-child(3) { animation-delay: .4s; }
+    @keyframes wa-bounce {
+      0%,60%,100% { transform: translateY(0); }
+      30%          { transform: translateY(-6px); }
+    }
+
+    /* ── Input bar ───────────────────────────────────────────────────── */
+    .wa-input-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 16px;
+      background: var(--wa-panel);
+      border-top: 1px solid var(--wa-border);
+      flex-shrink: 0;
+    }
+
+    #chat-input {
+      flex: 1; padding: 9px 14px;
+      background: var(--wa-sidebar);
+      border: none; border-radius: 8px;
+      font-size: .93rem; color: var(--wa-text); outline: none;
+    }
+    #chat-input::placeholder { color: var(--wa-text-4); }
+    #chat-input:disabled { opacity: .5; }
+
+    #send-btn {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--wa-green); border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: background .15s;
+    }
+    #send-btn:hover:not(:disabled) { background: var(--wa-green-dark); }
+    #send-btn:disabled { background: var(--wa-icon); cursor: not-allowed; }
+    #send-btn svg { width: 20px; height: 20px; fill: #fff; }
+
+    #restart-btn {
+      display: none; align-items: center; gap: 6px;
+      padding: 8px 16px;
+      background: var(--wa-sidebar);
+      border: 1px solid var(--wa-border); border-radius: 20px;
+      font-size: .83rem; color: var(--wa-text-2); cursor: pointer;
+      flex-shrink: 0; white-space: nowrap; transition: all .15s;
+    }
+    #restart-btn:hover { border-color: var(--wa-green); color: var(--wa-green); }
+
+    /* ── Leads panel ─────────────────────────────────────────────────── */
+    .leads-header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 16px; height: 60px;
+      background: var(--wa-panel);
+      border-bottom: 1px solid var(--wa-border);
+      flex-shrink: 0;
+    }
+    .leads-header-title { font-size: 1rem; font-weight: 600; color: var(--wa-text); flex: 1; }
+
+    .leads-body {
+      flex: 1; overflow-y: auto;
+      padding: 16px; background: var(--wa-bg);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+
+    #leads-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    .stat-card {
+      background: #fff; border-radius: 12px; padding: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+      display: flex; flex-direction: column; gap: 2px;
+      border-left: 3px solid var(--wa-border);
+    }
+    .stat-card.calificado { border-color: var(--green); }
+    .stat-card.tibio      { border-color: var(--amber); }
+    .stat-card.frio       { border-color: var(--gray-400); }
+    .stat-number { font-size: 1.6rem; font-weight: 700; color: var(--wa-text); }
+    .stat-label  { font-size: .72rem; color: var(--wa-text-4); text-transform: uppercase; letter-spacing: .04em; }
+
+    .table-wrapper { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    th {
+      padding: 10px 14px; text-align: left;
+      font-size: .72rem; font-weight: 600;
+      color: var(--wa-text-4); text-transform: uppercase; letter-spacing: .05em;
+      background: var(--gray-50); border-bottom: 1px solid var(--wa-border);
+    }
+    td { padding: 12px 14px; border-bottom: 1px solid var(--gray-100); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr.lead-row:hover { background: var(--gray-50); }
+
+    .lead-name    { font-weight: 600; color: var(--wa-text); }
+    .lead-phone   { color: var(--wa-text-3); font-size: .81rem; }
+    .lead-channel { font-size: .75rem; color: var(--wa-text-4); }
+    .text-right   { text-align: right; }
+    .text-center  { text-align: center; }
+    .text-muted   { color: var(--wa-text-4); font-size: .8rem; }
+
+    .score-badge {
+      display: inline-block; width: 38px;
+      padding: 3px 0; border-radius: 12px;
+      font-weight: 700; font-size: .8rem; text-align: center;
+    }
+    .score-badge.score-high   { background: var(--green-bg); color: var(--green); }
+    .score-badge.score-medium { background: var(--amber-bg); color: var(--amber); }
+    .score-badge.score-low    { background: var(--gray-100); color: var(--gray-600); }
+
+    .label-badge {
+      display: inline-block; padding: 3px 8px; border-radius: 12px;
+      font-size: .74rem; font-weight: 600; text-transform: uppercase;
+    }
+    .label-badge.label-calificado { background: var(--green-bg); color: var(--green); }
+    .label-badge.label-tibio      { background: var(--amber-bg); color: var(--amber); }
+    .label-badge.label-frio,
+    .label-badge.label-descartado { background: var(--gray-100); color: var(--gray-400); }
+
+    .lead-row.priority-alta  td:first-child { border-left: 3px solid var(--green); }
+    .lead-row.priority-media td:first-child { border-left: 3px solid var(--amber); }
+    .lead-row.priority-baja  td:first-child { border-left: 3px solid var(--gray-200); }
+
+    .btn-icon {
+      background: none; border: none; cursor: pointer;
+      padding: 5px; border-radius: 6px;
+      font-size: .95rem; opacity: .65;
+      transition: opacity .15s, background .15s;
+    }
+    .btn-icon:hover { opacity: 1; background: var(--gray-100); }
+    .btn-icon.danger:hover { background: var(--red-bg); }
+
+    .btn-outline {
+      padding: 7px 14px;
+      border: 1.5px solid var(--wa-border); border-radius: 8px;
+      background: #fff; font-size: .83rem; font-weight: 500;
+      cursor: pointer; color: var(--wa-text-2); transition: all .15s;
+    }
+    .btn-outline:hover { border-color: var(--wa-green); color: var(--wa-green); }
+
+    .empty-state { text-align: center; padding: 40px !important; color: var(--wa-text-4); font-size: .92rem; }
+
+    /* ── Modal ───────────────────────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.5);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100; padding: 16px;
+    }
+    .modal-overlay.hidden { display: none; }
+    .modal-card {
+      background: #fff; border-radius: 16px; padding: 24px;
+      width: 100%; max-width: 420px;
+      box-shadow: 0 24px 60px rgba(0,0,0,.25);
+      animation: slideUp .2s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+    .modal-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--green-bg); color: var(--green);
+      padding: 4px 10px; border-radius: 20px;
+      font-size: .8rem; font-weight: 600; margin-bottom: 12px;
+    }
+    .modal-card h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 4px; }
+    .modal-card p  { font-size: .87rem; color: var(--wa-text-3); margin-bottom: 20px; }
+
+    .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+    .form-group label { font-size: .83rem; font-weight: 500; color: var(--wa-text-3); }
+    .form-input {
+      padding: 10px 12px;
+      border: 1.5px solid var(--wa-border); border-radius: 8px;
+      font-size: .93rem; outline: none; transition: border-color .15s;
+    }
+    .form-input:focus { border-color: var(--wa-green); }
+    .form-input.input-error { border-color: var(--red); animation: shake .3s; }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      25%      { transform: translateX(-4px); }
+      75%      { transform: translateX(4px); }
+    }
+
+    .canal-options { display: flex; gap: 12px; }
+    .canal-label {
+      display: flex; align-items: center; gap: 6px;
+      padding: 8px 14px;
+      border: 1.5px solid var(--wa-border); border-radius: 8px; cursor: pointer;
+      font-size: .87rem; transition: all .15s; flex: 1; justify-content: center;
+    }
+    .canal-label input { display: none; }
+    .canal-label:has(input:checked) { border-color: var(--wa-green); background: #F0FDF4; color: var(--green); font-weight: 600; }
+    .canal-label:hover { border-color: var(--wa-green); }
+
+    .modal-actions { display: flex; gap: 8px; margin-top: 20px; }
+    .btn-primary {
+      flex: 1; padding: 11px;
+      background: var(--wa-green); color: #fff;
+      border: none; border-radius: 8px;
+      font-size: .93rem; font-weight: 600; cursor: pointer; transition: background .15s;
+    }
+    .btn-primary:hover { background: var(--wa-green-dark); }
+    .btn-ghost {
+      padding: 11px 16px; background: none;
+      border: 1.5px solid var(--wa-border); border-radius: 8px;
+      font-size: .87rem; color: var(--wa-text-3); cursor: pointer; transition: all .15s;
+    }
+    .btn-ghost:hover { border-color: var(--wa-text-4); }
+
+    /* ── Toast ───────────────────────────────────────────────────────── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      padding: 10px 20px; border-radius: 8px;
+      font-size: .87rem; font-weight: 500;
+      z-index: 200; opacity: 0;
+      transition: all .25s; pointer-events: none;
+      white-space: nowrap; box-shadow: var(--shadow-lg);
+    }
+    .toast-success { background: var(--wa-dark); color: #fff; }
+    .toast-warning { background: var(--amber); color: #fff; }
+    .toast.toast-visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── Scrollbar ───────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(0,0,0,.15); border-radius: 3px; }
+
+    /* ── Settings panel ─────────────────────────────────────────────── */
+    .settings-header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 16px; height: 60px;
+      background: var(--wa-panel);
+      border-bottom: 1px solid var(--wa-border);
+      flex-shrink: 0;
+    }
+    .settings-header-title { font-size: 1rem; font-weight: 600; color: var(--wa-text); flex: 1; }
+
+    .settings-body {
+      flex: 1; overflow-y: auto;
+      padding: 20px 16px; background: var(--wa-bg);
+      display: flex; flex-direction: column; gap: 16px;
+    }
+
+    .settings-card {
+      background: #fff; border-radius: 12px; padding: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    }
+    .settings-card-header {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 14px;
+    }
+    .settings-card-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: #000; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .settings-card-icon svg { width: 22px; height: 22px; fill: #fff; }
+    .settings-card-title { font-size: .95rem; font-weight: 600; color: var(--wa-text); }
+    .settings-card-desc  { font-size: .8rem; color: var(--wa-text-4); margin-top: 1px; }
+
+    .api-status {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 20px;
+      font-size: .75rem; font-weight: 600; margin-bottom: 14px;
+    }
+    .api-status.configured   { background: var(--green-bg); color: var(--green); }
+    .api-status.unconfigured { background: var(--gray-100); color: var(--gray-600); }
+    .api-status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    .api-key-row {
+      display: flex; gap: 8px; align-items: stretch;
+    }
+    .api-key-wrap {
+      flex: 1; position: relative;
+    }
+    .api-key-wrap .form-input {
+      width: 100%; padding-right: 44px;
+      font-family: 'Courier New', monospace; font-size: .85rem; letter-spacing: .03em;
+    }
+    .api-key-toggle {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; cursor: pointer;
+      color: var(--wa-text-4); padding: 4px;
+      display: flex; align-items: center;
+      transition: color .15s;
+    }
+    .api-key-toggle:hover { color: var(--wa-text); }
+    .api-key-toggle svg { width: 16px; height: 16px; }
+    .btn-save-key {
+      padding: 10px 18px;
+      background: var(--wa-green); color: #fff;
+      border: none; border-radius: 8px;
+      font-size: .87rem; font-weight: 600; cursor: pointer;
+      white-space: nowrap; transition: background .15s; flex-shrink: 0;
+    }
+    .btn-save-key:hover { background: var(--wa-green-dark); }
+
+    .settings-hint {
+      font-size: .78rem; color: var(--wa-text-4); margin-top: 10px; line-height: 1.5;
+    }
+    .settings-hint a { color: var(--wa-green); text-decoration: none; }
+    .settings-hint a:hover { text-decoration: underline; }
+
+    .settings-textarea {
+      width: 100%; resize: vertical; min-height: 164px;
+      padding: 10px 12px;
+      border: 1.5px solid var(--wa-border); border-radius: 8px;
+      font-size: .87rem; line-height: 1.65; font-family: inherit;
+      color: var(--wa-text); outline: none; transition: border-color .15s;
+    }
+    .settings-textarea:focus { border-color: var(--wa-green); }
+    .settings-textarea::placeholder { color: var(--wa-text-4); }
+
+    .prompt-counter {
+      text-align: right; font-size: .73rem; color: var(--wa-text-4); margin-top: 4px;
+    }
+
+    .ia-active-banner {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 14px; border-radius: 8px;
+      background: #EFF6FF; border: 1px solid #BFDBFE;
+      font-size: .82rem; color: #1D4ED8; font-weight: 500;
+    }
+    .ia-active-banner svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+    .mode-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 20px;
+      font-size: .72rem; font-weight: 700; letter-spacing: .02em;
+      margin-left: 8px;
+    }
+    .mode-badge.ai   { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+    .mode-badge.rule { background: var(--gray-100); color: var(--gray-600); }
+
+    /* ── Responsive ──────────────────────────────────────────────────── */
+    @media (max-width: 700px) {
+      .wa-sidebar { width: 100%; min-width: 0; display: none; }
+      .wa-wrapper { height: 100svh; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="wa-wrapper">
+
+  <!-- ══ SIDEBAR ══════════════════════════════════════════════════════ -->
+  <aside class="wa-sidebar">
+
+    <div class="wa-sidebar-header">
+      <div class="wa-avatar-sm">
+        <!-- Person icon -->
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+        </svg>
+      </div>
+      <div class="wa-sidebar-icons">
+        <!-- Nueva conversación -->
+        <button class="wa-icon-btn" id="sidebar-new-btn" title="Nueva conversación">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+        </button>
+        <!-- Panel de Leads -->
+        <button class="wa-icon-btn tab-btn" id="tab-leads" title="Panel de Leads">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+          </svg>
+          <span id="leads-badge" style="position:absolute;top:5px;right:5px;font-size:.6rem;padding:1px 4px;border-radius:8px;background:var(--wa-green);color:#fff;display:none;"></span>
+        </button>
+        <!-- Configuración -->
+        <button class="wa-icon-btn tab-btn" id="tab-settings" title="Configuración">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Search (decorative) -->
+    <div class="wa-search">
+      <div class="wa-search-inner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" placeholder="Buscar o iniciar un nuevo chat" readonly />
+      </div>
+    </div>
+
+    <!-- Chat list -->
+    <div class="wa-chat-list">
+      <div class="wa-chat-item active tab-btn" id="tab-chat">
+        <div class="wa-item-avatar">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+          </svg>
+        </div>
+        <div class="wa-item-body">
+          <div class="wa-item-top">
+            <span class="wa-item-name">Alia · Inmobiliario</span>
+            <span class="wa-item-time" id="chat-preview-time"></span>
+          </div>
+          <div class="wa-item-bottom">
+            <span class="wa-item-preview" id="chat-preview">Iniciando conversación...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Leads shortcut -->
+    <div class="wa-leads-btn tab-btn" id="tab-leads-alt" style="display:none;">
+      <!-- visible only on narrow widths if needed -->
+    </div>
+
+  </aside><!-- /sidebar -->
+
+  <!-- ══ MAIN ══════════════════════════════════════════════════════════ -->
+  <main class="wa-main">
+
+    <!-- ── CHAT PANEL ──────────────────────────────────────────────── -->
+    <div id="panel-chat" class="panel">
+
+      <!-- Chat header -->
+      <div class="wa-chat-header">
+        <div class="wa-item-avatar" style="width:40px;height:40px;">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="width:20px;height:20px;fill:#fff;">
+            <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+          </svg>
+        </div>
+        <div class="wa-header-info">
+          <div class="wa-header-name">
+            Alia · Agente Inmobiliario
+            <span id="ai-mode-badge" class="mode-badge ai" style="display:none;">✦ Modo IA</span>
+          </div>
+          <div class="wa-header-status" id="contact-status">En línea</div>
+        </div>
+        <div class="wa-header-icons">
+          <button class="wa-icon-btn" title="Buscar en conversación">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+          </button>
+          <button class="wa-icon-btn" title="Más opciones">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="5"  r="1.5"/>
+              <circle cx="12" cy="12" r="1.5"/>
+              <circle cx="12" cy="19" r="1.5"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Messages -->
+      <div id="chat-messages"></div>
+
+      <!-- Input bar -->
+      <div class="wa-input-bar">
+        <button class="wa-icon-btn" style="color:var(--wa-icon);" title="Emoji">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M8 13s1.5 2 4 2 4-2 4-2"/>
+            <line x1="9" y1="9" x2="9.01" y2="9"/>
+            <line x1="15" y1="9" x2="15.01" y2="9"/>
+          </svg>
+        </button>
+        <button class="wa-icon-btn" style="color:var(--wa-icon);" title="Adjuntar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+          </svg>
+        </button>
+        <input id="chat-input" type="text" placeholder="Escribe un mensaje" autocomplete="off" />
+        <button id="send-btn" aria-label="Enviar">
+          <svg viewBox="0 0 24 24">
+            <path d="M22 2L11 13M22 2L15 22l-4-9-9-4 20-7z"/>
+          </svg>
+        </button>
+        <button id="restart-btn">↺ Nueva conversación</button>
+      </div>
+
+    </div><!-- /panel-chat -->
+
+    <!-- ── LEADS PANEL ─────────────────────────────────────────────── -->
+    <div id="panel-leads" class="panel hidden">
+
+      <div class="leads-header">
+        <button class="wa-icon-btn" id="leads-back-btn" title="Volver al chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+        <div class="leads-header-title">Panel de Leads</div>
+        <div style="display:flex;gap:8px;">
+          <button id="export-csv-btn"  class="btn-outline">↓ CSV</button>
+          <button id="export-json-btn" class="btn-outline">↓ JSON</button>
+        </div>
+      </div>
+
+      <div class="leads-body">
+        <div id="leads-stats"></div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Contacto</th>
+                <th>Zona</th>
+                <th class="text-right">Presupuesto</th>
+                <th>Tipo</th>
+                <th class="text-center">Score</th>
+                <th class="text-center">Etiqueta</th>
+                <th class="text-center">Fecha</th>
+                <th class="text-center">Acc.</th>
+              </tr>
+            </thead>
+            <tbody id="leads-tbody">
+              <tr>
+                <td colspan="8" class="empty-state">
+                  Aún no hay leads. Completa una conversación en el chat.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /panel-leads -->
+
+    <!-- ── SETTINGS PANEL ────────────────────────────────────────────── -->
+    <div id="panel-settings" class="panel hidden">
+
+      <div class="settings-header">
+        <button class="wa-icon-btn" id="settings-back-btn" title="Volver al chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+        <div class="settings-header-title">Configuración</div>
+      </div>
+
+      <div class="settings-body">
+
+        <!-- OpenAI Integration -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <div class="settings-card-icon">
+              <!-- OpenAI logo simplified -->
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M22.28 9.29a5.58 5.58 0 0 0-.48-4.59 5.65 5.65 0 0 0-6.08-2.71A5.65 5.65 0 0 0 11.58 0a5.65 5.65 0 0 0-5.39 3.92 5.65 5.65 0 0 0-3.77 2.74 5.65 5.65 0 0 0 .69 6.63 5.6 5.6 0 0 0 .48 4.59 5.65 5.65 0 0 0 6.08 2.71A5.65 5.65 0 0 0 13.8 24a5.65 5.65 0 0 0 5.39-3.92 5.65 5.65 0 0 0 3.77-2.74 5.65 5.65 0 0 0-.68-6.05zM13.8 22.49a4.2 4.2 0 0 1-2.69-.97l.13-.07 4.47-2.58a.74.74 0 0 0 .37-.64v-6.31l1.89 1.09a.07.07 0 0 1 .04.05v5.22a4.22 4.22 0 0 1-4.21 4.21zm-9.06-3.87a4.2 4.2 0 0 1-.5-2.82l.13.08 4.47 2.58a.74.74 0 0 0 .74 0l5.46-3.15v2.18a.07.07 0 0 1-.03.06L10.5 19.7a4.22 4.22 0 0 1-5.76-1.08zm-1.18-9.8a4.2 4.2 0 0 1 2.19-1.85v5.3a.74.74 0 0 0 .37.64l5.46 3.15-1.89 1.09a.07.07 0 0 1-.07 0L5.2 14.5a4.22 4.22 0 0 1-1.64-5.68zm15.53 3.62-5.46-3.15 1.89-1.09a.07.07 0 0 1 .07 0l4.45 2.57a4.22 4.22 0 0 1-.65 7.61v-5.3a.74.74 0 0 0-.3-.64zm1.88-2.84-.13-.08-4.47-2.58a.74.74 0 0 0-.74 0L10.17 10.6V8.42a.07.07 0 0 1 .03-.06l4.45-2.57a4.22 4.22 0 0 1 6.32 4.37zm-11.84 3.9-1.89-1.09a.07.07 0 0 1-.04-.05V7.14a4.22 4.22 0 0 1 6.93-3.24l-.13.07-4.47 2.58a.74.74 0 0 0-.37.64zm1.03-2.2 2.43-1.4 2.43 1.4v2.8l-2.43 1.4-2.43-1.4z"/>
+              </svg>
+            </div>
+            <div>
+              <div class="settings-card-title">OpenAI</div>
+              <div class="settings-card-desc">Potencia a Alia con GPT para respuestas más inteligentes</div>
+            </div>
+          </div>
+
+          <div id="openai-status" class="api-status unconfigured">
+            <span class="api-status-dot"></span>
+            No configurada
+          </div>
+
+          <div class="form-group" style="margin-bottom:10px;">
+            <label class="form-group" style="font-size:.83rem;font-weight:500;color:var(--wa-text-3);">API Key</label>
+            <div class="api-key-row">
+              <div class="api-key-wrap">
+                <input
+                  id="openai-api-key-input"
+                  class="form-input"
+                  type="password"
+                  placeholder="sk-..."
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button class="api-key-toggle" id="toggle-api-key" title="Mostrar / ocultar clave" type="button">
+                  <!-- Eye icon -->
+                  <svg id="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                  <!-- Eye-off icon (hidden by default) -->
+                  <svg id="eye-off-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                    <line x1="1" y1="1" x2="23" y2="23"/>
+                  </svg>
+                </button>
+              </div>
+              <button class="btn-save-key" id="save-api-key-btn">Guardar</button>
+            </div>
+          </div>
+
+          <p class="settings-hint">
+            Obtén tu clave en <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a>.
+            Se almacena localmente en tu navegador y nunca se envía a ningún servidor externo.
+          </p>
+        </div>
+
+        <!-- Prompt del agente -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <div class="settings-card-icon" style="background:#6366F1;">
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/>
+              </svg>
+            </div>
+            <div>
+              <div class="settings-card-title">Prompt del Agente</div>
+              <div class="settings-card-desc">Define el comportamiento de Alia según tu negocio</div>
+            </div>
+          </div>
+
+          <div id="prompt-status" class="api-status unconfigured" style="margin-bottom:14px;">
+            <span class="api-status-dot"></span>
+            Sin configurar
+          </div>
+
+          <div id="ia-active-banner" class="ia-active-banner" style="display:none;margin-bottom:14px;">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm-1-5h2v2h-2zm0-8h2v6h-2z"/></svg>
+            Modo IA activo — el chat usa tu prompt y OpenAI en lugar del flujo predeterminado.
+          </div>
+
+          <div class="form-group" style="margin-bottom:6px;">
+            <label style="font-size:.83rem;font-weight:500;color:var(--wa-text-3);margin-bottom:6px;display:block;">
+              Instrucciones del sistema
+            </label>
+            <textarea
+              id="system-prompt-input"
+              class="settings-textarea"
+              rows="8"
+              spellcheck="false"
+              placeholder="Ejemplo:&#10;Eres Alia, asistente virtual de [Tu Agencia Inmobiliaria]. Tu objetivo es atender a clientes que buscan comprar o rentar propiedades.&#10;&#10;Cuando el cliente mencione su presupuesto, zona de interés y disponibilidad, ofrece agendar una visita con un asesor.&#10;&#10;Tono: amable, profesional y conciso. Máximo 3 oraciones por respuesta. Usa emojis con moderación."
+            ></textarea>
+            <div class="prompt-counter"><span id="prompt-char-count">0</span> caracteres</div>
+          </div>
+
+          <button class="btn-save-key" id="save-prompt-btn" style="width:100%;margin-top:8px;">
+            Guardar prompt
+          </button>
+
+          <p class="settings-hint" style="margin-top:12px;">
+            Requiere que la API Key de OpenAI esté configurada. El prompt actúa como instrucción base del modelo y no es visible para el usuario final.
+          </p>
+        </div>
+
+      </div>
+
+    </div><!-- /panel-settings -->
+
+  </main>
+
+</div><!-- /wa-wrapper -->
+
+<!-- ══ MODAL CAPTURA ════════════════════════════════════════════════ -->
+<div id="capture-modal" class="modal-overlay hidden">
+  <div class="modal-card">
+    <div class="modal-badge">✅ Prospecto calificado</div>
+    <h3>Guardar datos del lead</h3>
+    <p id="capture-modal-desc">El prospecto cumple con el perfil. Guarda su contacto para que el asesor lo llame.</p>
+
+    <div class="form-group">
+      <label for="input-nombre">Nombre completo *</label>
+      <input id="input-nombre" class="form-input" type="text" placeholder="Ej. Ana García López" autocomplete="off" />
+    </div>
+
+    <div class="form-group">
+      <label for="input-telefono">Teléfono / WhatsApp *</label>
+      <input id="input-telefono" class="form-input" type="tel" placeholder="Ej. 55 1234 5678" autocomplete="off" />
+    </div>
+
+    <div class="form-group">
+      <label>Canal preferido</label>
+      <div class="canal-options">
+        <label class="canal-label">
+          <input type="radio" name="canal" value="llamada" /> 📞 Llamada
+        </label>
+        <label class="canal-label">
+          <input type="radio" name="canal" value="whatsapp" /> 💬 WhatsApp
+        </label>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button id="save-lead-btn" class="btn-primary">Guardar lead</button>
+      <button id="skip-lead-btn" class="btn-ghost">Omitir</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

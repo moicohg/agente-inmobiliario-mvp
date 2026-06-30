@@ -1,0 +1,28 @@
+# Dependencias
+node_modules/
+
+# Artefactos de build
+dist/
+public/app.js
+
+# Variables de entorno — nunca commitear
+.env
+.env.local
+.env.*.local
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editores
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# Cobertura de tests
+coverage/
+
+# Logs
+*.log
+npm-debug.log*

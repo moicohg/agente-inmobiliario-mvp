@@ -1,0 +1,207 @@
+################################################################################
+# FLUJO DE CALIFICACIÓN - AGENTE INMOBILIARIO IA
+# Objetivo: Saludo + presupuesto + zona en ≤ 3 intercambios.
+# Cada nodo define el mensaje del agente, las variables que captura y
+# las transiciones posibles según la respuesta del usuario.
+################################################################################
+
+meta:
+  version: "1.0"
+  idioma: es-MX
+  objetivo: calificar prospectos de compra de inmueble
+  max_pasos: 3
+  timeout_inactividad_min: 30
+
+# ─────────────────────────────────────────────────────────────────────────────
+# VARIABLES QUE SE CAPTURAN DURANTE EL FLUJO
+# ─────────────────────────────────────────────────────────────────────────────
+variables:
+  presupuesto_monto:       { tipo: numero,  requerido: true  }
+  presupuesto_moneda:      { tipo: texto,   requerido: false, default: MXN }
+  zona_interes:            { tipo: texto,   requerido: true  }
+  tipo_inmueble:           { tipo: texto,   requerido: false }   # casa / depto / terreno
+  tipo_operacion:          { tipo: texto,   requerido: true  }   # compra / renta
+  horizonte_compra_meses:  { tipo: numero,  requerido: true  }
+  tiene_fondos:            { tipo: boolean, requerido: true  }
+  es_decisor:              { tipo: boolean, requerido: true  }
+  score_calificacion:      { tipo: numero,  requerido: false }   # calculado al final
+  motivo_descarte:         { tipo: texto,   requerido: false }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PASO 0 — BIENVENIDA + INTENCIÓN + PRESUPUESTO
+# (1 mensaje del agente; captura 3 variables en la respuesta)
+# ─────────────────────────────────────────────────────────────────────────────
+paso_0:
+  id: bienvenida
+  guion: |
+    ¡Hola! Soy el asistente virtual de [NOMBRE_AGENCIA]. 🏡
+    Para ayudarte a encontrar la propiedad ideal en segundos,
+    cuéntame: ¿buscas comprar o rentar, y cuál es tu presupuesto aproximado?
+  ejemplos_respuesta:
+    - "Quiero comprar, tengo como 3 millones"
+    - "Busco rentar un departamento, máximo $15,000 al mes"
+    - "Solo estoy viendo precios"
+  captura:
+    - variable: tipo_operacion
+      patrones: ["comprar|compra|adquirir", "rentar|renta|arrendar"]
+      valores:  ["compra", "renta"]
+    - variable: presupuesto_monto
+      patrones: ["\\d[\\d,\\.]*\\s*(mil|millones?|mdp|mxn|usd|dólares?)?"]
+      normalizacion: convertir_a_numero_mxn
+    - variable: presupuesto_moneda
+      patrones: ["usd|dólares?|dlls?", "mxn|pesos?"]
+      valores:  ["USD", "MXN"]
+  transiciones:
+    - condicion: tipo_operacion == "renta"
+      siguiente: derivar_renta
+    - condicion: presupuesto_monto IS NULL OR intención_vaga == true
+      siguiente: aclarar_intencion
+    - condicion: presupuesto_monto < presupuesto_minimo_compra
+      siguiente: descarte_presupuesto_bajo
+    - condicion: default
+      siguiente: paso_1
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PASO 1 — ZONA + TIPO DE INMUEBLE
+# ─────────────────────────────────────────────────────────────────────────────
+paso_1:
+  id: zona_y_tipo
+  guion: |
+    Perfecto, con ese presupuesto tenemos buenas opciones.
+    ¿En qué zona o colonia te interesa? Y si ya sabes, ¿buscas casa,
+    departamento o terreno?
+  ejemplos_respuesta:
+    - "En Polanco o Santa Fe, un departamento"
+    - "Por Monterrey, zona sur, casa con jardín"
+    - "No tengo zona definida aún"
+  captura:
+    - variable: zona_interes
+      estrategia: extraccion_entidad_lugar
+    - variable: tipo_inmueble
+      patrones: ["casa|residencia|chalet", "depto|departamento|apartamento", "terreno|lote|predio|local"]
+      valores:  ["casa", "departamento", "terreno"]
+  transiciones:
+    - condicion: zona_interes IS NULL
+      siguiente: insistir_zona
+    - condicion: default
+      siguiente: paso_2
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PASO 2 — CALIFICACIÓN FINAL (horizonte + fondos + decisor)
+# Pregunta compacta que cubre las 3 variables en un solo mensaje.
+# ─────────────────────────────────────────────────────────────────────────────
+paso_2:
+  id: calificacion
+  guion: |
+    ¡Genial! Última pregunta para conectarte con el asesor correcto:
+    ¿En cuánto tiempo planeas concretar la compra (ej. 1 mes, 6 meses,
+    más de un año) y ya cuentas con los recursos —crédito aprobado,
+    ahorro propio o financiamiento listo?
+  ejemplos_respuesta:
+    - "Quiero comprar en 2 meses, ya tengo el enganche"
+    - "En unos 3 a 6 meses, estoy en proceso del crédito hipotecario"
+    - "No sé, quizá el año que viene, apenas estoy viendo"
+  captura:
+    - variable: horizonte_compra_meses
+      patrones:
+        - regex: "(\\d+)\\s*mes(es)?"
+          transformacion: "extraer_numero * 1"
+        - regex: "(\\d+)\\s*año(s)?"
+          transformacion: "extraer_numero * 12"
+        - regex: "más de un año|año que viene|largo plazo|no sé cuándo"
+          valor_fijo: 18
+      default: 18
+    - variable: tiene_fondos
+      patrones:
+        - positivo: ["crédito aprobado|hipotecario|enganche|ahorro|financiamiento listo|efectivo|liquidez"]
+        - negativo: ["apenas|todavía no|en proceso de crédito|no tengo|falta|juntando"]
+    - variable: es_decisor
+      patrones:
+        - positivo: ["yo decido|soy yo|nosotros|mi pareja y yo|puedo decidir"]
+        - negativo: ["mi jefe|mi socio|tengo que consultar|depende de|no puedo solo"]
+      default: true
+  transiciones:
+    - condicion: score_calificacion >= 70
+      siguiente: prospecto_calificado
+    - condicion: score_calificacion >= 40
+      siguiente: prospecto_tibio
+    - condicion: default
+      siguiente: prospecto_no_calificado
+
+# ─────────────────────────────────────────────────────────────────────────────
+# NODOS DE CIERRE
+# ─────────────────────────────────────────────────────────────────────────────
+
+prospecto_calificado:
+  id: cierre_positivo
+  guion: |
+    ¡Excelente! Tienes todo para avanzar rápido. Voy a conectarte ahora
+    mismo con [NOMBRE_ASESOR], nuestro especialista en [zona_interes].
+    ¿Prefieres que te llame hoy o te envío las opciones disponibles
+    por WhatsApp primero?
+  accion: crear_lead(prioridad=ALTA, asignar_asesor=true)
+  captura:
+    - variable: canal_preferido
+      patrones: ["llamada|teléfono|llámame", "whatsapp|mensaje|envía"]
+      valores:  ["llamada", "whatsapp"]
+
+prospecto_tibio:
+  id: cierre_nurturing
+  guion: |
+    Entendido, estás en la etapa de exploración. ¡No hay prisa!
+    Te comparto 3 opciones en [zona_interes] que encajan con tu
+    presupuesto para que vayas comparando. ¿A qué número te las
+    mando?
+  accion: crear_lead(prioridad=MEDIA, asignar_asesor=false, nurturing=true)
+
+prospecto_no_calificado:
+  id: cierre_descarte_amable
+  guion: |
+    Gracias por tu interés. Para el tipo de inmueble que buscas en
+    [zona_interes], los precios actuales parten desde [precio_minimo_zona].
+    Cuando estés listo para avanzar, escríbenos y con gusto te asesoramos.
+    También puedes seguirnos en [REDES_SOCIALES] donde publicamos
+    nuestras novedades. ¡Hasta pronto!
+  accion: crear_lead(prioridad=BAJA, nurturing=false)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# NODOS DE MANEJO DE EXCEPCIONES
+# ─────────────────────────────────────────────────────────────────────────────
+
+aclarar_intencion:
+  id: excepcion_intencion_vaga
+  guion: |
+    Claro, con gusto te informo. ¿Tienes en mente comprar o rentar
+    en algún plazo cercano, o solo quieres conocer los precios del mercado?
+  transiciones:
+    - condicion: respuesta_indica_compra
+      siguiente: paso_0
+    - condicion: respuesta_indica_solo_info
+      siguiente: prospecto_no_calificado
+
+insistir_zona:
+  id: excepcion_sin_zona
+  guion: |
+    Entendido. ¿Tienes en mente alguna ciudad o al menos un estado
+    de la República donde quisieras vivir?
+  transiciones:
+    - condicion: zona_interes NOT NULL
+      siguiente: paso_2
+    - condicion: default
+      siguiente: prospecto_no_calificado
+
+derivar_renta:
+  id: derivacion_renta
+  guion: |
+    Entendido, para rentas te paso con nuestro equipo especializado.
+    ¿En qué zona buscas y cuántos cuartos necesitas?
+  accion: derivar_a_flujo(flujo=renta_residencial)
+
+descarte_presupuesto_bajo:
+  id: descarte_presupuesto
+  guion: |
+    Gracias por compartirlo. Con ese presupuesto te recomendamos
+    explorar opciones de crédito o las zonas con mejor relación
+    precio-calidad. ¿Te gustaría que te enviara información sobre
+    programas de financiamiento?
+  accion: crear_lead(prioridad=BAJA, etiqueta=presupuesto_bajo)
